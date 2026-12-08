@@ -61,22 +61,28 @@ jobs:
       # OWASP Dependency Check - Inventory
       - name: OWASP Dependency Check - Inventory
         working-directory: inventory-service
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
         run: >
           bash ./mvnw -B
           org.owasp:dependency-check-maven:12.1.0:check
           -Dformat=HTML
           -DfailBuildOnCVSS=7
+          -DnvdApiKey="$NVD_API_KEY"
           -DsuppressionFiles=../dependency-check-suppressions.xml
 
       # OWASP Dependency Check - Order
       - name: OWASP Dependency Check - Order
         working-directory: order-service
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
         run: >
           bash ./mvnw -B
           org.owasp:dependency-check-maven:12.1.0:check
           -Dformat=HTML
           -DfailBuildOnCVSS=7
           -DautoUpdate=false
+          -DnvdApiKey="$NVD_API_KEY"
           -DsuppressionFiles=../dependency-check-suppressions.xml
 
       # Build Docker Images
