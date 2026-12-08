@@ -18,13 +18,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # Checkout source code
       - name: Checkout Source Code
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      # Set up Java 17
       - name: Set Up Java 17
         uses: actions/setup-java@v4
         with:
