@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    name: Build and Analyze Microservices
+    name: Build, Analyze and Security Scan
     runs-on: ubuntu-latest
 
     steps:
@@ -30,14 +30,17 @@ jobs:
           java-version: '17'
           cache: maven
 
+      # Build Inventory Service
       - name: Build Inventory Service
         working-directory: inventory-service
         run: bash ./mvnw -B clean verify
 
+      # Build Order Service
       - name: Build Order Service
         working-directory: order-service
         run: bash ./mvnw -B clean verify
 
+      # SonarQube Cloud Code Analysis
       - name: SonarQube Cloud Analysis
         uses: SonarSource/sonarqube-scan-action@v8.5.1
         env:
@@ -45,3 +48,52 @@ jobs:
         with:
           args: >
             -Dsonar.qualitygate.wait=true
+
+      # OWASP Dependency Check - Inventory
+      - name: OWASP Dependency Check - Inventory
+        uses: dependency-check/Dependency-Check_Action@main
+        with:
+          project: LuxeRetail-Inventory
+          path: ./inventory-service
+          format: HTML
+          args: >
+            --failOnCVSS 7
+
+      # OWASP Dependency Check - Order
+      - name: OWASP Dependency Check - Order
+        uses: dependency-check/Dependency-Check_Action@main
+        with:
+          project: LuxeRetail-Order
+          path: ./order-service
+          format: HTML
+          args: >
+            --failOnCVSS 7
+
+      # Build Docker Images
+      - name: Build Inventory Docker Image
+        run: docker build -t luxeretail-inventory:ci ./inventory-service
+
+      - name: Build Order Docker Image
+        run: docker build -t luxeretail-order:ci ./order-service
+
+      # Trivy Container Security Scan - Inventory
+      - name: Trivy Scan - Inventory
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: luxeretail-inventory:ci
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+
+      # Trivy Container Security Scan - Order
+      - name: Trivy Scan - Order
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: luxeretail-order:ci
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
