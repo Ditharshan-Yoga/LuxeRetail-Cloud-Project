@@ -1,0 +1,25 @@
+
+services:
+  inventory-service:
+    image: luxeretail-inventory:1.0
+    container_name: inventory-container
+    ports:
+      - "8083:8081"
+    networks:
+      - luxeretail-network
+
+  order-service:
+    image: luxeretail-order:1.0
+    container_name: order-container
+    ports:
+      - "8084:8082"
+    environment:
+      INVENTORY_SERVICE_URL: http://inventory-service:8081
+    depends_on:
+      - inventory-service
+    networks:
+      - luxeretail-network
+
+networks:
+  luxeretail-network:
+    driver: bridge
