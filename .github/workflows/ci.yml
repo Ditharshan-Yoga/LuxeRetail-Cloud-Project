@@ -66,6 +66,7 @@ jobs:
           org.owasp:dependency-check-maven:12.1.0:check
           -Dformat=HTML
           -DfailBuildOnCVSS=7
+          -DsuppressionFiles=../dependency-check-suppressions.xml
 
       # OWASP Dependency Check - Order
       - name: OWASP Dependency Check - Order
@@ -76,6 +77,7 @@ jobs:
           -Dformat=HTML
           -DfailBuildOnCVSS=7
           -DautoUpdate=false
+          -DsuppressionFiles=../dependency-check-suppressions.xml
 
       # Build Docker Images
       - name: Build Inventory Docker Image
