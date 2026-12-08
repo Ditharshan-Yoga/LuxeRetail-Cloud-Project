@@ -1,7 +1,6 @@
 
 <?xml version="1.0" encoding="UTF-8"?>
 <suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
-
     <suppress>
         <notes>
             CVE-2025-7962 affects org.eclipse.angus:smtp,
@@ -9,10 +8,7 @@
             Both microservices use angus-activation 2.0.3
             through the JAXB dependency chain.
         </notes>
-
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.angus/angus-activation@.*$</packageUrl>
-
         <cve>CVE-2025-7962</cve>
     </suppress>
-
 </suppressions>
