@@ -61,7 +61,6 @@ jobs:
             dependency-check-${{ runner.os }}-
 
       # 7. OWASP Dependency Check - Inventory
-      # Retry temporary NVD server errors
       - name: OWASP Dependency Check - Inventory
         working-directory: inventory-service
         env:
@@ -77,6 +76,7 @@ jobs:
               -DfailBuildOnCVSS=7 \
               -DnvdApiKey="$NVD_API_KEY" \
               -DossIndexAnalyzerEnabled=false \
+              -DossIndexWarnOnlyOnRemoteErrors=true \
               -DsuppressionFiles=../dependency-check-suppressions.xml
             then
               echo "Inventory security scan completed successfully."
@@ -93,11 +93,11 @@ jobs:
           exit 1
 
       # 8. OWASP Dependency Check - Order
-      # Reuse the database downloaded by the Inventory scan
       - name: OWASP Dependency Check - Order
         working-directory: order-service
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        shell: bash
         run: |
           bash ./mvnw -B \
             org.owasp:dependency-check-maven:12.1.0:check \
@@ -106,6 +106,7 @@ jobs:
             -DautoUpdate=false \
             -DnvdApiKey="$NVD_API_KEY" \
             -DossIndexAnalyzerEnabled=false \
+            -DossIndexWarnOnlyOnRemoteErrors=true \
             -DsuppressionFiles=../dependency-check-suppressions.xml
 
       # 9. Build Inventory Docker Image
