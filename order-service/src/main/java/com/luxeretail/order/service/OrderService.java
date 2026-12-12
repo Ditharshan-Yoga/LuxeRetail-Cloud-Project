@@ -33,7 +33,7 @@ public class OrderService {
                 .build();
     }
 
-    // Create a new order
+    // Create a new order and deduct inventory stock
     public Order createOrder(Order order) {
 
         // Validate quantity
@@ -109,32 +109,30 @@ public class OrderService {
             );
         }
 
-        // Deduct stock from Inventory Service
-        restClient.post()
-                .uri("/api/inventory/deduct")
-                .body(Map.of(
-                        "sku", order.getProductSku(),
-                        "quantity", order.getQuantity()
-                ))
-                .retrieve()
-                .toBodilessEntity();
-
         // Set initial order status
         order.setStatus("PENDING");
 
-        // Save order
+        // Deduct stock from Inventory Service
+        deductInventory(
+                order.getProductSku(),
+                order.getQuantity());
+
+        // Save order after successful stock deduction
         try {
+
             return orderRepository.save(order);
 
         } catch (RuntimeException exception) {
 
             // Restore stock if saving the order fails
             try {
+
                 restoreInventory(
                         order.getProductSku(),
                         order.getQuantity());
 
             } catch (RuntimeException restoreException) {
+
                 exception.addSuppressed(restoreException);
             }
 
@@ -165,24 +163,34 @@ public class OrderService {
                     "Order status is required");
         }
 
+        // Use cancellation method when status is CANCELLED
+        if ("CANCELLED".equalsIgnoreCase(status.trim())) {
+            return cancelOrder(id);
+        }
+
         Order order = getOrderById(id);
 
-        order.setStatus(status.toUpperCase());
+        if ("CANCELLED".equalsIgnoreCase(order.getStatus())) {
+            throw new IllegalArgumentException(
+                    "A cancelled order cannot be updated");
+        }
+
+        order.setStatus(status.trim().toUpperCase());
 
         return orderRepository.save(order);
     }
 
-    // Cancel an order and restore inventory
+    // Cancel an order and restore inventory stock
     public Order cancelOrder(Long id) {
 
         Order order = getOrderById(id);
 
-        // Prevent duplicate cancellation and stock restoration
+        // Prevent duplicate cancellation
         if ("CANCELLED".equalsIgnoreCase(order.getStatus())) {
             return order;
         }
 
-        // Restore inventory only if the order was not already cancelled
+        // Restore inventory stock
         restoreInventory(
                 order.getProductSku(),
                 order.getQuantity());
@@ -190,7 +198,39 @@ public class OrderService {
         // Update order status
         order.setStatus("CANCELLED");
 
-        return orderRepository.save(order);
+        try {
+
+            return orderRepository.save(order);
+
+        } catch (RuntimeException exception) {
+
+            // Re-deduct stock if saving the cancellation fails
+            try {
+
+                deductInventory(
+                        order.getProductSku(),
+                        order.getQuantity());
+
+            } catch (RuntimeException deductException) {
+
+                exception.addSuppressed(deductException);
+            }
+
+            throw exception;
+        }
+    }
+
+    // Deduct inventory stock
+    private void deductInventory(String sku, Integer quantity) {
+
+        restClient.post()
+                .uri("/api/inventory/deduct")
+                .body(Map.of(
+                        "sku", sku,
+                        "quantity", quantity
+                ))
+                .retrieve()
+                .toBodilessEntity();
     }
 
     // Restore inventory stock
@@ -209,9 +249,14 @@ public class OrderService {
     // Delete an order
     public void deleteOrder(Long id) {
 
-        if (!orderRepository.existsById(id)) {
-            throw new RuntimeException(
-                    "Order not found with ID: " + id);
+        Order order = getOrderById(id);
+
+        // Restore stock before deleting an active order
+        if (!"CANCELLED".equalsIgnoreCase(order.getStatus())) {
+
+            restoreInventory(
+                    order.getProductSku(),
+                    order.getQuantity());
         }
 
         orderRepository.deleteById(id);
