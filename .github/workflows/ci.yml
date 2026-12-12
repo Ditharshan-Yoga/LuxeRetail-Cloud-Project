@@ -36,12 +36,12 @@ jobs:
       # 3. Build and test Inventory Service
       - name: Build and test Inventory Service
         working-directory: inventory-service
-        run: bash ./mvnw -B clean verify
+        run: mvn -B clean verify
 
       # 4. Build and test Order Service
       - name: Build and test Order Service
         working-directory: order-service
-        run: bash ./mvnw -B clean verify
+        run: mvn -B clean verify
 
       # 5. SonarQube Cloud quality gate (optional)
       - name: SonarQube Cloud quality gate
