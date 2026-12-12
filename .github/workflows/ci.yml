@@ -55,11 +55,11 @@ jobs:
 
       # 6. Build Inventory Docker image
       - name: Build Inventory Docker image
-        run: docker build -t luxeretail-inventory:${GITHUB_SHA} ./inventory-service
+        run: docker build --pull -t luxeretail-inventory:${GITHUB_SHA} ./inventory-service
 
       # 7. Build Order Docker image
       - name: Build Order Docker image
-        run: docker build -t luxeretail-order:${GITHUB_SHA} ./order-service
+        run: docker build --pull -t luxeretail-order:${GITHUB_SHA} ./order-service
 
       # 8. Scan Inventory image using Trivy
       - name: Trivy scan Inventory image
