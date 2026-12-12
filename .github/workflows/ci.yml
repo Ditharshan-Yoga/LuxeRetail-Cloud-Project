@@ -63,7 +63,7 @@ jobs:
 
       # 8. Scan Inventory image using Trivy
       - name: Trivy scan Inventory image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: luxeretail-inventory:${{ github.sha }}
           format: table
@@ -74,7 +74,7 @@ jobs:
 
       # 9. Scan Order image using Trivy
       - name: Trivy scan Order image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: luxeretail-order:${{ github.sha }}
           format: table
