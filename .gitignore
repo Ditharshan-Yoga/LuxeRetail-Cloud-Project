@@ -1,25 +1,19 @@
-
-# Maven build output
+# Maven outputs
 **/target/
 
-# Java compiled files
+# Java and logs
 *.class
-
-# Logs
 *.log
 logs/
 
-# IDE files
+# IDE / OS
 .vscode/
 .idea/
 *.iml
-
-# Operating system files
 .DS_Store
 Thumbs.db
-desktop.ini
 
-# Environment and secret files
+# Secrets and local configuration
 .env
 .env.*
 !.env.example
@@ -29,3 +23,6 @@ application-secret.yml
 # Temporary files
 *.tmp
 *.bak
+
+# Local tooling
+.aws-sam/

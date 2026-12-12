@@ -1,0 +1,16 @@
+{
+    "namespace":  "arn:aws:servicediscovery:ap-southeast-2:688478352625:namespace/ns-437v6kemfy2ij4ru",
+    "services":  [
+                     {
+                         "discoveryName":  "inventory-sc",
+                         "clientAliases":  [
+                                               {
+                                                   "dnsName":  "inventory-api",
+                                                   "port":  8081
+                                               }
+                                           ],
+                         "portName":  "inventory-service-8081-tcp"
+                     }
+                 ],
+    "enabled":  true
+}

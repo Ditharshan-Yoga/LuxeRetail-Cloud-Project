@@ -1,139 +1,114 @@
-
-name: LuxeRetail CI Pipeline
+name: LuxeRetail CI-CD Pipeline
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
-    branches:
-      - main
+    branches: [main]
 
 permissions:
   contents: read
   id-token: write
 
 jobs:
-  build:
-    name: Build, Analyze and Security Scan
+  build-scan-deploy:
+    name: Maven Build, Quality and Security Checks, AWS Deployment
     runs-on: ubuntu-latest
-
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     steps:
-      # 1. Checkout source code
-      - name: Checkout Source Code
-        uses: actions/checkout@v5
+      - name: Checkout source
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      # 2. Set up Java 17
-      - name: Set Up Java 17
-        uses: actions/setup-java@v5
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
           cache: maven
 
-      # 3. Build Inventory Service
-      - name: Build Inventory Service
+      - name: Build and test Inventory Service
         working-directory: inventory-service
         run: bash ./mvnw -B clean verify
 
-      # 4. Build Order Service
-      - name: Build Order Service
+      - name: Build and test Order Service
         working-directory: order-service
         run: bash ./mvnw -B clean verify
 
-      # 5. SonarQube Cloud Analysis
-      - name: SonarQube Cloud Analysis
-        uses: SonarSource/sonarqube-scan-action@v8.5.1
+      - name: SonarQube Cloud quality gate
+        if: ${{ env.SONAR_TOKEN != '' }}
+        uses: SonarSource/sonarqube-scan-action@v5
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
           args: >
             -Dsonar.qualitygate.wait=true
 
-      # 6. Build Inventory Docker Image
-      - name: Build Inventory Docker Image
-        run: docker build -t luxeretail-inventory:ci ./inventory-service
+      - name: Build Inventory Docker image
+        run: docker build -t luxeretail-inventory:${GITHUB_SHA} ./inventory-service
 
-      # 7. Build Order Docker Image
-      - name: Build Order Docker Image
-        run: docker build -t luxeretail-order:ci ./order-service
+      - name: Build Order Docker image
+        run: docker build -t luxeretail-order:${GITHUB_SHA} ./order-service
 
-      # 8. Trivy Scan - Inventory
-      - name: Trivy Scan - Inventory
-        uses: aquasecurity/trivy-action@v0.36.0
+      - name: Trivy scan Inventory image (block HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@0.28.0
         with:
-          image-ref: luxeretail-inventory:ci
+          image-ref: luxeretail-inventory:${{ github.sha }}
           format: table
-          exit-code: '0'
+          exit-code: '1'
           ignore-unfixed: true
           vuln-type: os,library
           severity: CRITICAL,HIGH
 
-      # 9. Trivy Scan - Order
-      - name: Trivy Scan - Order
-        uses: aquasecurity/trivy-action@v0.36.0
+      - name: Trivy scan Order image (block HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@0.28.0
         with:
-          image-ref: luxeretail-order:ci
+          image-ref: luxeretail-order:${{ github.sha }}
           format: table
-          exit-code: '0'
+          exit-code: '1'
           ignore-unfixed: true
           vuln-type: os,library
           severity: CRITICAL,HIGH
 
-      # 10. Configure AWS credentials using GitHub OIDC
-      - name: Configure AWS Credentials
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      # Enable this deployment after AWS ECR, ECS, and GitHub OIDC are configured.
+      - name: Configure AWS credentials (GitHub OIDC)
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_TO_ECS == 'true' }}
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
 
-      # 11. Login to Amazon ECR
       - name: Login to Amazon ECR
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_TO_ECS == 'true' }}
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
-      # 12. Push Inventory Image to ECR
-      - name: Push Inventory Image
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Push Inventory image to ECR
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_TO_ECS == 'true' }}
         env:
           REGISTRY: ${{ steps.login-ecr.outputs.registry }}
         run: |
-          docker tag luxeretail-inventory:ci "$REGISTRY/luxeretail-inventory:1.0"
-          docker tag luxeretail-inventory:ci "$REGISTRY/luxeretail-inventory:$GITHUB_SHA"
+          docker tag luxeretail-inventory:${GITHUB_SHA} "$REGISTRY/${{ vars.ECR_REPOSITORY_INVENTORY }}:${GITHUB_SHA}"
+          docker tag luxeretail-inventory:${GITHUB_SHA} "$REGISTRY/${{ vars.ECR_REPOSITORY_INVENTORY }}:latest"
+          docker push "$REGISTRY/${{ vars.ECR_REPOSITORY_INVENTORY }}:${GITHUB_SHA}"
+          docker push "$REGISTRY/${{ vars.ECR_REPOSITORY_INVENTORY }}:latest"
 
-          docker push "$REGISTRY/luxeretail-inventory:1.0"
-          docker push "$REGISTRY/luxeretail-inventory:$GITHUB_SHA"
-
-      # 13. Push Order Image to ECR
-      - name: Push Order Image
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Push Order image to ECR
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_TO_ECS == 'true' }}
         env:
           REGISTRY: ${{ steps.login-ecr.outputs.registry }}
         run: |
-          docker tag luxeretail-order:ci "$REGISTRY/luxeretail-order:1.0"
-          docker tag luxeretail-order:ci "$REGISTRY/luxeretail-order:$GITHUB_SHA"
+          docker tag luxeretail-order:${GITHUB_SHA} "$REGISTRY/${{ vars.ECR_REPOSITORY_ORDER }}:${GITHUB_SHA}"
+          docker tag luxeretail-order:${GITHUB_SHA} "$REGISTRY/${{ vars.ECR_REPOSITORY_ORDER }}:latest"
+          docker push "$REGISTRY/${{ vars.ECR_REPOSITORY_ORDER }}:${GITHUB_SHA}"
+          docker push "$REGISTRY/${{ vars.ECR_REPOSITORY_ORDER }}:latest"
 
-          docker push "$REGISTRY/luxeretail-order:1.0"
-          docker push "$REGISTRY/luxeretail-order:$GITHUB_SHA"
+      - name: Deploy Inventory Service to ECS
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_TO_ECS == 'true' }}
+        run: aws ecs update-service --cluster "${{ vars.ECS_CLUSTER }}" --service "${{ vars.ECS_SERVICE_INVENTORY }}" --force-new-deployment --region "${{ vars.AWS_REGION }}"
 
-      # 14. Deploy Inventory Service to ECS
-      - name: Deploy Inventory Service
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          aws ecs update-service \
-            --cluster LuxeRetail-Cluster \
-            --service luxeretail-inventory-service \
-            --force-new-deployment
-
-      # 15. Deploy Order Service to ECS
-      - name: Deploy Order Service
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          aws ecs update-service \
-            --cluster LuxeRetail-Cluster \
-            --service luxeretail-order-service \
-            --force-new-deployment
+      - name: Deploy Order Service to ECS
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_TO_ECS == 'true' }}
+        run: aws ecs update-service --cluster "${{ vars.ECS_CLUSTER }}" --service "${{ vars.ECS_SERVICE_ORDER }}" --force-new-deployment --region "${{ vars.AWS_REGION }}"
